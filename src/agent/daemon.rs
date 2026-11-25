@@ -18,9 +18,18 @@ pub async fn run() -> Result<()> {
     let session_id = session::current_session_id(&system)
         .await
         .context("finding the logind session")?;
-    register::register(&system, &session_id)
-        .await
-        .with_context(|| format!("registering as the polkit agent of session {session_id}"))?;
+    match register::register(&system, &session_id).await {
+        Ok(()) => {}
+        Err(error) if register::is_agent_already_registered(&error) => {
+            eprintln!("another authentication agent is already registered for this session");
+            return Ok(());
+        }
+        Err(error) => {
+            return Err(error).with_context(|| {
+                format!("registering as the polkit agent of session {session_id}")
+            });
+        }
+    }
     let mut terminate = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
     tokio::select! {

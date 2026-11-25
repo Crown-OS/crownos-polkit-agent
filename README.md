@@ -23,14 +23,11 @@ CrownUI password prompt over the whole screen.
 ```sh
 CARGO_INCREMENTAL=0 cargo build --release
 install -Dm755 target/release/crownos-polkit-agent target/release/crownos-polkit-dialog -t /usr/bin
-install -Dm644 data/crownos-polkit-agent.service -t /usr/lib/systemd/user
-systemctl --user enable --now crownos-polkit-agent.service
 ```
 
-The unit is `PartOf=graphical-session.target`, so it starts and stops with the CrownOS session;
-the session must import `WAYLAND_DISPLAY` into the systemd user environment
-(`systemctl --user import-environment WAYLAND_DISPLAY`). Only one agent may serve a session:
-disable any other polkit agent first. `cargo build --no-default-features` builds only the daemon.
+The `crownos-base` package in `crownos-iso` ships the systemd user unit. Only one agent may serve
+a session. When polkitd already has an agent for the session, the daemon logs this and exits with
+status 0, so the unit does not restart. `cargo build --no-default-features` builds only the daemon.
 
 ## Checks
 
