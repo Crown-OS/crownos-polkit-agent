@@ -10,6 +10,7 @@ mod logind;
 pub mod queue;
 pub mod register;
 pub mod session;
+mod session_selection;
 pub mod user_directory;
 
 pub use dialog_process::{DialogCommand, DialogOutcome};

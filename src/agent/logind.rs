@@ -19,6 +19,12 @@ pub trait LoginManager {
 pub trait LoginSession {
     #[zbus(property)]
     fn id(&self) -> zbus::Result<String>;
+
+    #[zbus(property)]
+    fn active(&self) -> zbus::Result<bool>;
+
+    #[zbus(property)]
+    fn seat(&self) -> zbus::Result<(String, OwnedObjectPath)>;
 }
 
 #[proxy(
@@ -26,6 +32,9 @@ pub trait LoginSession {
     default_service = "org.freedesktop.login1"
 )]
 pub trait LoginUser {
+    #[zbus(property)]
+    fn sessions(&self) -> zbus::Result<Vec<(String, OwnedObjectPath)>>;
+
     #[zbus(property)]
     fn display(&self) -> zbus::Result<(String, OwnedObjectPath)>;
 }
