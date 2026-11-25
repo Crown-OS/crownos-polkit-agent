@@ -16,8 +16,8 @@ pub enum SessionError {
 }
 
 /// The logind session this agent speaks for: `XDG_SESSION_ID` when started inside the session,
-/// else the session of this process, else the user's active seated session, else logind's display session (a systemd user service
-/// belongs to no session itself).
+/// else the session of this process, else the user's active seated session, else logind's
+/// display session (a systemd user service belongs to no session itself).
 pub async fn current_session_id(system: &Connection) -> Result<String, SessionError> {
     if let Some(id) = env::var("XDG_SESSION_ID").ok().filter(|id| !id.is_empty()) {
         return Ok(id);
@@ -38,16 +38,9 @@ pub async fn current_session_id(system: &Connection) -> Result<String, SessionEr
         .await?;
     let mut candidates = Vec::new();
     for (id, path) in user.sessions().await? {
-        let session = LoginSessionProxy::builder(system)
-            .path(path)?
-            .cache_properties(CacheProperties::No)
-            .build()
-            .await?;
-        candidates.push(SessionCandidate {
-            id,
-            seat_id: session.seat().await?.0,
-            active: session.active().await?,
-        });
+        if let Ok(candidate) = session_candidate(system, id, path).await {
+            candidates.push(candidate);
+        }
     }
     if let Some(id) = pick_seated_active_session(&candidates) {
         return Ok(id.to_owned());
@@ -57,4 +50,22 @@ pub async fn current_session_id(system: &Connection) -> Result<String, SessionEr
         return Err(SessionError::NoGraphicalSession);
     }
     Ok(id)
+}
+
+/// A session that ends while it is read is skipped, so the display fallback still runs.
+async fn session_candidate(
+    system: &Connection,
+    id: String,
+    path: zbus::zvariant::OwnedObjectPath,
+) -> zbus::Result<SessionCandidate> {
+    let session = LoginSessionProxy::builder(system)
+        .path(path)?
+        .cache_properties(CacheProperties::No)
+        .build()
+        .await?;
+    Ok(SessionCandidate {
+        id,
+        seat_id: session.seat().await?.0,
+        active: session.active().await?,
+    })
 }
