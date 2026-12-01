@@ -9,7 +9,9 @@ CrownUI password prompt over the whole screen.
 - `crownos-polkit-agent` is the resident daemon. It has no UI and no GPU context; it registers
   `/org/crownos/PolicyKit1/AuthenticationAgent` with
   `org.freedesktop.PolicyKit1.Authority.RegisterAuthenticationAgent` for the logind session
-  (`XDG_SESSION_ID`, else the session of its PID, else the user's graphical session).
+  that polkit gives the process: the session of its PID, else the user's display session. As a
+  systemd user service it has no session of its own, so it serves the display session. polkit
+  refuses a registration for any other session.
 - For each `BeginAuthentication` it starts `crownos-polkit-dialog` beside it, writes the request
   on its stdin (NUL-separated fields), and replies when the dialog exits: 0 is success, anything
   else is `org.freedesktop.PolicyKit1.Error.Cancelled`. `CancelAuthentication` kills the dialog.
