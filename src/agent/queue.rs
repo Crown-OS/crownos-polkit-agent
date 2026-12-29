@@ -57,8 +57,9 @@ impl<'queue> Ticket<'queue> {
     /// Waits until no other authentication is on screen; `None` when cancelled first.
     pub async fn wait_turn(&mut self) -> Option<SemaphorePermit<'queue>> {
         tokio::select! {
-            permit = self.queue.turn.acquire() => permit.ok(),
+            biased;
             _ = &mut self.cancelled => None,
+            permit = self.queue.turn.acquire() => permit.ok(),
         }
     }
 
@@ -104,6 +105,18 @@ mod tests {
         let mut waiting = queue.enqueue("waiting");
         assert!(queue.cancel("waiting"));
         assert!(waiting.wait_turn().await.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_withdrawn_dialog_never_takes_a_free_turn() {
+        let queue = AuthQueue::default();
+        for _ in 0..32 {
+            let mut withdrawn = queue.enqueue("withdrawn");
+            assert!(queue.cancel("withdrawn"));
+            assert!(withdrawn.wait_turn().await.is_none());
+        }
+        let mut next = queue.enqueue("next");
+        assert!(next.wait_turn().await.is_some());
     }
 
     #[tokio::test]
