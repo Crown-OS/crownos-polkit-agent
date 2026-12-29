@@ -107,6 +107,27 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn cancelling_one_ticket_keeps_the_next_dialog_available()
+    -> Result<(), tokio::time::error::Elapsed> {
+        let queue = AuthQueue::default();
+        let mut active = queue.enqueue("active");
+        let turn = active.wait_turn().await;
+        assert!(turn.is_some());
+        let mut withdrawn = queue.enqueue("withdrawn");
+        let mut next = queue.enqueue("next");
+        assert!(queue.cancel("withdrawn"));
+        assert!(!queue.cancel("withdrawn"));
+        assert!(withdrawn.wait_turn().await.is_none());
+        drop(turn);
+        assert!(
+            timeout(Duration::from_secs(1), next.wait_turn())
+                .await?
+                .is_some()
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn cancels_a_showing_request() {
         let queue = AuthQueue::default();
         let mut showing = queue.enqueue("showing");
